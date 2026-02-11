@@ -1,0 +1,140 @@
+.feedback-toast {
+  position: fixed;
+  top: 14px;
+  right: 14px;
+  z-index: 11050;
+  min-width: 280px;
+  max-width: min(460px, calc(100vw - 28px));
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  border-radius: 14px;
+  border: 1px solid #dbe3ee;
+  background: #ffffff;
+  box-shadow: 0 14px 32px rgba(15, 23, 42, 0.16);
+  padding: 12px 12px;
+}
+
+.feedback-toast-icon {
+  margin-top: 2px;
+  font-size: 16px;
+  display: grid;
+  place-items: center;
+}
+
+.feedback-toast-text {
+  margin: 0;
+  flex: 1;
+  color: #0f172a;
+  font-size: 13px;
+  line-height: 1.45;
+  font-weight: 700;
+}
+
+.feedback-toast-close {
+  width: 24px;
+  height: 24px;
+  border: none;
+  border-radius: 8px;
+  background: #f1f5f9;
+  color: #475569;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.feedback-toast-close:hover {
+  background: #e2e8f0;
+}
+
+.feedback-toast.tone-success .feedback-toast-icon {
+  color: #16a34a;
+}
+
+.feedback-toast.tone-error .feedback-toast-icon,
+.feedback-toast.tone-warning .feedback-toast-icon {
+  color: #dc2626;
+}
+
+.feedback-toast.tone-info .feedback-toast-icon {
+  color: #1d4ed8;
+}
+
+.feedback-confirm-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 11000;
+  background: rgba(2, 6, 23, 0.58);
+  backdrop-filter: blur(6px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.feedback-confirm-card {
+  width: min(440px, 96vw);
+  border-radius: 16px;
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
+  box-shadow: 0 24px 55px rgba(15, 23, 42, 0.28);
+  padding: 18px;
+}
+
+.feedback-confirm-card h3 {
+  margin: 0;
+  color: #0f172a;
+  font-size: 20px;
+  font-weight: 900;
+}
+
+.feedback-confirm-card p {
+  margin: 8px 0 0;
+  color: #475569;
+  font-size: 13px;
+  line-height: 1.5;
+  font-weight: 600;
+}
+
+.feedback-confirm-actions {
+  margin-top: 18px;
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.feedback-btn {
+  border: none;
+  border-radius: 11px;
+  padding: 10px 14px;
+  min-width: 100px;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: filter 0.2s ease, transform 0.2s ease;
+}
+
+.feedback-btn:hover {
+  filter: brightness(1.02);
+  transform: translateY(-1px);
+}
+
+.feedback-btn.secondary {
+  background: #e2e8f0;
+  color: #1e293b;
+}
+
+.feedback-btn.danger {
+  background: linear-gradient(135deg, #ef4444, #dc2626);
+  color: #ffffff;
+}
+
+@media (max-width: 520px) {
+  .feedback-confirm-actions {
+    flex-direction: column-reverse;
+  }
+
+  .feedback-btn {
+    width: 100%;
+  }
+}
+

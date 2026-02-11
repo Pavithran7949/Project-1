@@ -4,6 +4,7 @@ import { api } from "../services/api";
 import { FaSignOutAlt, FaUsers, FaPen } from "react-icons/fa";
 import "./StaffDashboard.css";
 import { getRoleFromToken } from "../services/Auth";
+import { FeedbackToast } from "../components/FeedbackUI";
 
 
 export default function StaffDashboard() {
@@ -17,12 +18,17 @@ export default function StaffDashboard() {
     const [tamil, settamil] = useState("");
     const [social, setsocial] = useState("");
     const [english, setenglish] = useState("");
+    const [toast, setToast] = useState(null);
 
     const navigate = useNavigate();
 
     const logout = () => {
         localStorage.removeItem("token");
         navigate("/");
+    };
+
+    const showToast = (message, type = "info") => {
+        setToast({ message, type });
     };
 
     const fetchallstudents = async () => {
@@ -45,7 +51,7 @@ export default function StaffDashboard() {
 
     const addstudent = async () => {
         if (!studentid.trim()) {
-            alert("Enter Student ID");
+            showToast("Enter Student ID", "warning");
             return;
         }
 
@@ -60,12 +66,12 @@ export default function StaffDashboard() {
 
         try {
             await api.put(`/api/StudentMarksheet/api/UpdateMarksheet/${studentid}`, dto);
-            alert(`Student ID ${studentid} marks updated successfully`);
+            showToast(`Student ID ${studentid} marks updated successfully`, "success");
             setInput(false);
             fetchallstudents();
         }
         catch (err) {
-            alert("Student not Found");
+            showToast("Student not found", "error");
             console.log(err);
             setStudentid("");
             setenglish("");
@@ -92,7 +98,11 @@ export default function StaffDashboard() {
     return;
   }
 
-  fetchallstudents();
+  const initializeData = async () => {
+    await fetchallstudents();
+  };
+
+  initializeData();
 }, []);
 
 
@@ -244,6 +254,8 @@ export default function StaffDashboard() {
                     </section>
                 )}
             </main>
+
+            <FeedbackToast toast={toast} onClose={() => setToast(null)} />
         </div>
     );
 }

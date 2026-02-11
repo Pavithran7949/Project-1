@@ -15,6 +15,7 @@ import {
 } from "react-icons/fa";
 import { MdRestore } from "react-icons/md";
 import { getRoleFromToken } from "../services/Auth";
+import { ConfirmDialog, FeedbackToast } from "../components/FeedbackUI";
 
 export default function AdminDashboard() {
     const [activeMenu, setActiveMenu] = useState("students");
@@ -41,6 +42,15 @@ export default function AdminDashboard() {
 
     const [logs, setLogs] = useState([]);
     const [showNotif, setShowNotif] = useState(false);
+    const [unreadLogCount, setUnreadLogCount] = useState(0);
+    const [toast, setToast] = useState(null);
+    const [confirmDialog, setConfirmDialog] = useState({
+        open: false,
+        title: "",
+        message: "",
+        confirmLabel: "Confirm",
+        onConfirm: null,
+    });
 
 
     const [isEditOpen, setIsEditOpen] = useState(false);
@@ -55,10 +65,115 @@ export default function AdminDashboard() {
     });
 
     const navigate = useNavigate();
+    const LAST_SEEN_LOG_KEY = "admin_last_seen_log_key";
 
     const logout = () => {
         localStorage.removeItem("token");
         navigate("/");
+    };
+
+    const showToast = (message, type = "info") => {
+        setToast({ message, type });
+    };
+
+    const openConfirmDialog = ({ title, message, confirmLabel = "Confirm", onConfirm }) => {
+        setConfirmDialog({
+            open: true,
+            title,
+            message,
+            confirmLabel,
+            onConfirm,
+        });
+    };
+
+    const closeConfirmDialog = () => {
+        setConfirmDialog({
+            open: false,
+            title: "",
+            message: "",
+            confirmLabel: "Confirm",
+            onConfirm: null,
+        });
+    };
+
+    const handleConfirmDialog = async () => {
+        const action = confirmDialog.onConfirm;
+        closeConfirmDialog();
+
+        if (typeof action === "function") {
+            await action();
+        }
+    };
+
+    const getLogIdentity = (log) => {
+        if (!log) return "";
+        if (log.id !== undefined && log.id !== null) return `id:${log.id}`;
+        if (log.log_Id !== undefined && log.log_Id !== null) return `id:${log.log_Id}`;
+        if (log.createdAt) return `time:${new Date(log.createdAt).toISOString()}`;
+        return `message:${log.message ?? ""}`;
+    };
+
+    const markLogsAsRead = (logList) => {
+        if (!Array.isArray(logList) || logList.length === 0) {
+            setUnreadLogCount(0);
+            return;
+        }
+
+        localStorage.setItem(LAST_SEEN_LOG_KEY, getLogIdentity(logList[0]));
+        setUnreadLogCount(0);
+    };
+
+    const getUnreadCount = (logList) => {
+        if (!Array.isArray(logList) || logList.length === 0) return 0;
+
+        const lastSeenKey = localStorage.getItem(LAST_SEEN_LOG_KEY);
+        if (!lastSeenKey) return logList.length;
+
+        const seenIndex = logList.findIndex(
+            (log) => getLogIdentity(log) === lastSeenKey
+        );
+
+        return seenIndex === -1 ? logList.length : seenIndex;
+    };
+
+    async function loadLogs(markAsRead = false) {
+        try {
+            const res = await api.get("/api/StudentMarksheet/api/GetLogs");
+            const sortedLogs = [...(res.data ?? [])].sort((a, b) => {
+                const aTime = new Date(a.createdAt ?? 0).getTime();
+                const bTime = new Date(b.createdAt ?? 0).getTime();
+                return bTime - aTime;
+            });
+
+            setLogs(sortedLogs);
+
+            if (markAsRead || showNotif) {
+                markLogsAsRead(sortedLogs);
+            } else {
+                setUnreadLogCount(getUnreadCount(sortedLogs));
+            }
+
+            return sortedLogs;
+        } catch {
+            console.log("Failed to load logs");
+            return [];
+        }
+    }
+
+    const getLogTone = (message = "") => {
+        const text = message.toLowerCase();
+
+        if (text.includes("delete") || text.includes("removed")) return "danger";
+        if (text.includes("restore")) return "success";
+        if (text.includes("update") || text.includes("edit")) return "warning";
+        if (text.includes("add") || text.includes("create")) return "info";
+
+        return "neutral";
+    };
+
+    const formatLogTime = (createdAt) => {
+        if (!createdAt) return "Time unavailable";
+        return new Date(createdAt).toLocaleString();
     };
 
     // ✅ Fetch students list
@@ -101,37 +216,40 @@ export default function AdminDashboard() {
     };
 
     const initreadd = async (id) => {
-        await api.put(`/api/StudentMarksheet/api/RestoreStudent/${id}`);
-
-        loadLogs();
-        alert("Student Restored Successfully");
-        fetchremovedtudents();
+        try {
+            await api.put(`/api/StudentMarksheet/api/RestoreStudent/${id}`);
+            loadLogs();
+            showToast("Student restored successfully", "success");
+            fetchremovedtudents();
+        } catch {
+            showToast("Failed to restore student", "error");
+        }
     };
 
     // ✅ Add student (send Dept_Id)
     const addstudent = async () => {
         if (!studentName.trim()) {
-            alert("Student name cannot be empty");
+            showToast("Student name cannot be empty", "warning");
             return;
         }
         if (!address) {
-            alert("Please enter Address");
+            showToast("Please enter address", "warning");
             return;
         }
         if (!gender) {
-            alert("Please select Gender");
+            showToast("Please select gender", "warning");
             return;
         }
         if (!departmentId) {
-            alert("Please select department");
+            showToast("Please select department", "warning");
             return;
         }
         if (!bloodgroup) {
-            alert("Please select BloodGroup");
+            showToast("Please select blood group", "warning");
             return;
         }
         if (!mobilenumber) {
-            alert("Please enter mobilenumber");
+            showToast("Please enter mobile number", "warning");
             return;
         }
 
@@ -146,14 +264,17 @@ export default function AdminDashboard() {
 
         };
 
-        await api.post("/api/StudentMarksheet/api/AddStudent", dto);
-
-        loadLogs();
-        alert("Student added successfully");
-        setInput(false);
-        setStudentName("");
-        setDepartmentId("");
-        fetchallstudents();
+        try {
+            await api.post("/api/StudentMarksheet/api/AddStudent", dto);
+            loadLogs();
+            showToast("Student added successfully", "success");
+            setInput(false);
+            setStudentName("");
+            setDepartmentId("");
+            fetchallstudents();
+        } catch {
+            showToast("Failed to add student", "error");
+        }
     };
 
     const bloodgroupsheet = ["A+ve", "A-ve", "B+ve", "B-ve", "O+ve", "O-ve", "AB+ve", "AB-ve"];
@@ -194,27 +315,27 @@ export default function AdminDashboard() {
     // ✅ Update student (send Dept_Id)
     const updateStudent = async () => {
         if (!editStudent.student_Name.trim()) {
-            alert("Student name cannot be empty");
+            showToast("Student name cannot be empty", "warning");
             return;
         }
         if (!editStudent.dept_Id) {
-            alert("Please select department");
+            showToast("Please select department", "warning");
             return;
         }
         if (!editStudent.address) {
-            alert("Please enter Address");
+            showToast("Please enter address", "warning");
             return;
         }
         if (!editStudent.mobile_Number) {
-            alert("Please enter Mobile Number");
+            showToast("Please enter mobile number", "warning");
             return;
         }
         if (!editStudent.blood_Group) {
-            alert("Please select Blood Group");
+            showToast("Please select blood group", "warning");
             return;
         }
         if (!editStudent.gender) {
-            alert("Please select Gender");
+            showToast("Please select gender", "warning");
             return;
         }
 
@@ -229,39 +350,54 @@ export default function AdminDashboard() {
 
         };
 
-        await api.put(
-            `/api/StudentMarksheet/api/UpdateStudentName/${editStudent.student_Id}`,
-            dto
-        );
-
-        loadLogs();
-        alert("Student updated successfully");
-        closeEditModal();
-        fetchallstudents();
+        try {
+            await api.put(
+                `/api/StudentMarksheet/api/UpdateStudentName/${editStudent.student_Id}`,
+                dto
+            );
+            loadLogs();
+            showToast("Student updated successfully", "success");
+            closeEditModal();
+            fetchallstudents();
+        } catch {
+            showToast("Failed to update student", "error");
+        }
     };
 
     const initDel = async (id) => {
-        const confirmDelete = window.confirm(
-            "Are you sure you want to delete this student?"
-        );
-        if (!confirmDelete) return;
-
-        await api.delete(`/api/StudentMarksheet/api/DeleteStudent/${id}`);
-
-        loadLogs();
-        fetchallstudents();
+        openConfirmDialog({
+            title: "Delete Student",
+            message: "Are you sure you want to delete this student record?",
+            confirmLabel: "Delete",
+            onConfirm: async () => {
+                try {
+                    await api.delete(`/api/StudentMarksheet/api/DeleteStudent/${id}`);
+                    loadLogs();
+                    fetchallstudents();
+                    showToast("Student deleted successfully", "success");
+                } catch {
+                    showToast("Failed to delete student", "error");
+                }
+            },
+        });
     };
 
     const initDeldept = async (id) => {
-        const confirmDelete = window.confirm(
-            "Are you sure you want to delete this Department?"
-        );
-        if (!confirmDelete) return;
-
-        await api.delete(`/api/StudentMarksheet/api/DeleteDepartment/${id}`);
-
-        loadLogs();
-        fetchalldepartments();
+        openConfirmDialog({
+            title: "Delete Department",
+            message: "Are you sure you want to delete this department?",
+            confirmLabel: "Delete",
+            onConfirm: async () => {
+                try {
+                    await api.delete(`/api/StudentMarksheet/api/DeleteDepartment/${id}`);
+                    loadLogs();
+                    fetchalldepartments();
+                    showToast("Department deleted successfully", "success");
+                } catch {
+                    showToast("Failed to delete department", "error");
+                }
+            },
+        });
     };
 
     const initAddDepartment = () => {
@@ -273,12 +409,12 @@ export default function AdminDashboard() {
 
     const adddepartment = async () => {
         if (!deptCode.trim()) {
-            alert("Department code cannot be empty");
+            showToast("Department code cannot be empty", "warning");
             return;
         }
 
         if (!deptName.trim()) {
-            alert("Department name cannot be empty");
+            showToast("Department name cannot be empty", "warning");
             return;
         }
 
@@ -287,38 +423,45 @@ export default function AdminDashboard() {
             dept_Name: deptName.trim(),
         };
 
-        await api.post("/api/StudentMarksheet/api/AddDepartment", dto);
-
-        loadLogs();
-        alert("Department added successfully");
-        setDeptInput(false);
-        setDeptCode("");
-        setDeptName("");
-        fetchalldepartments();
-
-        // ✅ Refresh dropdown also
-        fetchDepartmentsForDropdown();
+        try {
+            await api.post("/api/StudentMarksheet/api/AddDepartment", dto);
+            loadLogs();
+            showToast("Department added successfully", "success");
+            setDeptInput(false);
+            setDeptCode("");
+            setDeptName("");
+            fetchalldepartments();
+            fetchDepartmentsForDropdown();
+        } catch {
+            showToast("Failed to add department", "error");
+        }
     };
 
     useEffect(() => {
-  const token = localStorage.getItem("token");
+        const token = localStorage.getItem("token");
 
-  if (!token) {
-    navigate("/");
-    return;
-  }
+        if (!token) {
+            navigate("/");
+            return;
+        }
 
-  const role = getRoleFromToken(token);
+        const role = getRoleFromToken(token);
 
-  if (role !== "Admin") {
-    navigate("/unauthorized");
-    return;
-  }
+        if (role !== "Admin") {
+            navigate("/unauthorized");
+            return;
+        }
 
-  fetchallstudents();
-  fetchDepartmentsForDropdown();
-  loadLogs();
-}, []);
+        const initializeDashboard = async () => {
+            await Promise.all([
+                fetchallstudents(),
+                fetchDepartmentsForDropdown(),
+                loadLogs(),
+            ]);
+        };
+
+        initializeDashboard();
+    }, []);
 
 
     const openStudents = () => {
@@ -338,18 +481,14 @@ export default function AdminDashboard() {
         setIsEditOpen(false);
     };
 
-    const loadLogs = async () => {
-        try {
-            const res = await api.get("/api/StudentMarksheet/api/GetLogs");
-            setLogs(res.data);
-        } catch {
-            console.log("Failed to load logs");
-        }
+    const openNotification = async () => {
+        await loadLogs(true);
+        setShowNotif(true);
     };
 
-    const openNotification = async () => {
-        await loadLogs();
-        setShowNotif(true);
+    const closeNotification = () => {
+        markLogsAsRead(logs);
+        setShowNotif(false);
     };
 
     return (
@@ -364,8 +503,17 @@ export default function AdminDashboard() {
                 </div>
 
                 <div className="nav-actions">
-                    <button className="notif-btn" onClick={openNotification}>
+                    <button
+                        className="notif-btn"
+                        onClick={openNotification}
+                        aria-label="Open activity logs"
+                    >
                         <FaRegBell size={16} />
+                        {unreadLogCount > 0 && (
+                            <span className="notif-badge">
+                                {unreadLogCount > 99 ? "99+" : unreadLogCount}
+                            </span>
+                        )}
                     </button>
 
                     <span className="welcome-badge">Welcome, Admin</span>
@@ -887,45 +1035,88 @@ export default function AdminDashboard() {
             )}
 
             {showNotif && (
-                <div className="notif-overlay">
-
-                    <div className="notif-dialog">
-
+                <div className="notif-overlay" onClick={closeNotification}>
+                    <div className="notif-dialog" onClick={(e) => e.stopPropagation()}>
                         <div className="notif-header">
-                            <h3>Activity Logs</h3>
+                            <div>
+                                <h3>Activity Logs</h3>
+                                <p className="notif-subtitle">
+                                    Unified notification logger for all recent actions
+                                </p>
+                            </div>
 
                             <button
-                                className="close-btn"
-                                onClick={() => setShowNotif(false)}
+                                className="notif-close"
+                                onClick={closeNotification}
+                                aria-label="Close activity logs"
                             >
-                                ✕
+                                x
+                            </button>
+                        </div>
+
+                        <div className="notif-toolbar">
+                            <span className="notif-meta">{logs.length} events recorded</span>
+                            <button
+                                type="button"
+                                className="notif-refresh"
+                                onClick={() => loadLogs(true)}
+                            >
+                                Refresh
                             </button>
                         </div>
 
                         <div className="notif-body">
-
-                            {logs.length === 0 && (
-                                <p className="empty">No notifications</p>
+                            {logs.length === 0 ? (
+                                <div className="notif-empty">
+                                    <div>
+                                        <h4>No activity yet</h4>
+                                        <p>
+                                            Actions such as add, update, delete, restore, and
+                                            department changes will appear here.
+                                        </p>
+                                    </div>
+                                </div>
+                            ) : (
+                                <ul className="log-list">
+                                    {logs.map((log, index) => (
+                                        <li
+                                            key={
+                                                getLogIdentity(log) ||
+                                                `${log.message ?? "log"}-${index}`
+                                            }
+                                            className={`log-item tone-${getLogTone(log.message)}`}
+                                        >
+                                            <span className="log-indicator" />
+                                            <div className="log-content">
+                                                <p className="log-message">{log.message}</p>
+                                                <div className="log-meta">
+                                                    <span>{formatLogTime(log.createdAt)}</span>
+                                                </div>
+                                            </div>
+                                        </li>
+                                    ))}
+                                </ul>
                             )}
-
-                            {logs.map((l) => (
-                                <p key={l.id}>
-                                    {l.message}
-
-                                    <span className="time">
-                                        {new Date(l.createdAt).toLocaleString()}
-                                    </span>
-                                </p>
-                            ))}
-
                         </div>
-
                     </div>
-
                 </div>
             )}
 
+            <ConfirmDialog
+                open={confirmDialog.open}
+                title={confirmDialog.title}
+                message={confirmDialog.message}
+                confirmLabel={confirmDialog.confirmLabel}
+                onCancel={closeConfirmDialog}
+                onConfirm={handleConfirmDialog}
+            />
+
+            <FeedbackToast toast={toast} onClose={() => setToast(null)} />
 
         </div>
     );
 }
+
+
+
+

@@ -4,6 +4,7 @@ import { api } from "../services/api";
 import { FaSignOutAlt, FaClipboardList, FaSearch } from "react-icons/fa";
 import "./Dashboard.css";
 import { getRoleFromToken } from "../services/Auth";
+import { FeedbackToast } from "../components/FeedbackUI";
 
 
 export default function Dashboard() {
@@ -11,6 +12,7 @@ export default function Dashboard() {
     const [studentId, setStudentId] = useState("");
     const [error, setError] = useState(false);
     const [table, setTable] = useState(true);
+    const [toast, setToast] = useState(null);
 
     const navigate = useNavigate();
 
@@ -19,16 +21,37 @@ export default function Dashboard() {
         navigate("/");
     };
 
+    const showToast = (message, type = "info") => {
+        setToast({ message, type });
+    };
+
+    const normalizeMarksheet = (data) => {
+        const departmentValue =
+            data?.dept ??
+            data?.dept_Name ??
+            data?.department ??
+            data?.department_Name ??
+            data?.deptName ??
+            data?.department?.dept_Name ??
+            data?.department?.name ??
+            data?.dept_Details?.dept_Name;
+
+        return {
+            ...data,
+            dept: departmentValue || "N/A",
+        };
+    };
+
     const fetchMarksheet = async () => {
         setError(false);
         const res = await api.get("/api/StudentMarksheet/api/GetallMarksheet");
-        setMarksheet(res.data);
+        setMarksheet((res.data ?? []).map(normalizeMarksheet));
         setTable(true);
     };
 
     const fetchMarksheetById = async () => {
         if (!studentId.trim()) {
-            alert("Enter Student ID");
+            showToast("Enter Student ID", "warning");
             return;
         }
 
@@ -37,7 +60,7 @@ export default function Dashboard() {
             const res = await api.get(
                 `/api/StudentMarksheet/api/GetMarksheetById/${studentId}`
             );
-            setMarksheet([res.data]);
+            setMarksheet([normalizeMarksheet(res.data)]);
             setTable(true);
         } catch {
             setError(true);
@@ -61,7 +84,11 @@ export default function Dashboard() {
     return;
   }
 
-  fetchMarksheet();
+  const initializeData = async () => {
+    await fetchMarksheet();
+  };
+
+  initializeData();
 }, []);
 
 
@@ -180,6 +207,8 @@ export default function Dashboard() {
                     </section>
                 )}
             </main>
+
+            <FeedbackToast toast={toast} onClose={() => setToast(null)} />
         </div>
     );
 }

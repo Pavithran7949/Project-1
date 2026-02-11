@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { api } from "../services/api";
 import { getRoleFromToken } from "../services/Auth";
@@ -13,6 +13,11 @@ export default function Login() {
   const [loading, setLoading] = useState(false);
 
   const navigate = useNavigate();
+
+  useEffect(() => {
+    document.body.classList.add("login-lock-scroll");
+    return () => document.body.classList.remove("login-lock-scroll");
+  }, []);
 
   const handleLogin = async (e) => {
     e.preventDefault();
@@ -55,8 +60,10 @@ export default function Login() {
 
   return (
     <div className="login-page">
+      <div className="backdrop-orb orb-one" />
+      <div className="backdrop-orb orb-two" />
       <div className="login-shell">
-        <div className="login-left">
+        <section className="login-left">
           <div className="login-brand">
             <div className="brand-logo">SM</div>
             <div className="brand-text">
@@ -65,28 +72,42 @@ export default function Login() {
             </div>
           </div>
 
+          <div className="brand-pill">Official School Marksheet Portal</div>
+
           <h1 className="login-head">Welcome Back</h1>
           <p className="login-sub">
-            Login to access Admin, Staff, and Student dashboards.
+            Sign in to access secure Admin, Staff, and Student workspaces from
+            one account portal.
           </p>
 
-          <div className="login-note">
-            <div className="note-dot" />
-            <span>Professional Dashboard UI</span>
+          <div className="login-metrics">
+            <div className="metric">
+              <strong>03</strong>
+              <span>Role dashboards</span>
+            </div>
+            <div className="metric">
+              <strong>24/7</strong>
+              <span>Availability</span>
+            </div>
           </div>
-          <div className="login-note">
-            <div className="note-dot" />
-            <span>Role based navigation</span>
-          </div>
-          <div className="login-note">
-            <div className="note-dot" />
-            <span>Auto session expiry protection</span>
-          </div>
-        </div>
 
-        <div className="login-card">
-          <h3 className="card-title">Login</h3>
-          <p className="card-subtitle">Enter your credentials to continue</p>
+          <div className="login-note">
+            <div className="note-dot" />
+            <span>Role-aware navigation based on token claims</span>
+          </div>
+          <div className="login-note">
+            <div className="note-dot" />
+            <span>Session-safe authentication flow</span>
+          </div>
+          <div className="login-note">
+            <div className="note-dot" />
+            <span>Fast access for daily academic operations</span>
+          </div>
+        </section>
+
+        <section className="login-card">
+          <h3 className="card-title">Sign in to continue</h3>
+          <p className="card-subtitle">Use your official account credentials</p>
 
           <form onSubmit={handleLogin} className="login-form">
             <div className="field">
@@ -99,6 +120,7 @@ export default function Login() {
                   id="username"
                   type="text"
                   placeholder="Enter username"
+                  autoComplete="username"
                   value={username}
                   onChange={(e) => {
                     setUsername(e.target.value);
@@ -118,6 +140,7 @@ export default function Login() {
                   id="password"
                   type={showPassword ? "text" : "password"}
                   placeholder="Enter password"
+                  autoComplete="current-password"
                   value={password}
                   onChange={(e) => {
                     setPassword(e.target.value);
@@ -139,9 +162,17 @@ export default function Login() {
               {loading ? "Logging in..." : "Login"}
             </button>
 
-            {error && <div className="error-box">{error}</div>}
+            {error && (
+              <div className="error-box" role="alert" aria-live="polite">
+                {error}
+              </div>
+            )}
           </form>
-        </div>
+
+          <p className="card-help">
+            Need access help? Contact your system administrator.
+          </p>
+        </section>
       </div>
     </div>
   );
