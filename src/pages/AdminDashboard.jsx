@@ -207,11 +207,20 @@ export default function AdminDashboard() {
         setInput(false);
     };
 
+    const clearStudentForm = () => {
+        setStudentName("");
+        setAddress("");
+        setGender("");
+        setBloodgroup("");
+        setMobilenumber("");
+        setDepartmentId("");
+    };
+
     const initadd = () => {
         setInput(true);
         setTable(false);
         setTable1(false);
-        setStudentName("");
+        clearStudentForm();
         setDepartmentId(""); // ✅ reset dept selection
     };
 
@@ -269,8 +278,7 @@ export default function AdminDashboard() {
             loadLogs();
             showToast("Student added successfully", "success");
             setInput(false);
-            setStudentName("");
-            setDepartmentId("");
+            clearStudentForm();
             fetchallstudents();
         } catch {
             showToast("Failed to add student", "error");
@@ -478,6 +486,7 @@ export default function AdminDashboard() {
         setInput(false);
         setTable(false);
         setTable1(false);
+        clearStudentForm();
         setIsEditOpen(false);
     };
 
@@ -490,6 +499,24 @@ export default function AdminDashboard() {
         markLogsAsRead(logs);
         setShowNotif(false);
     };
+
+    const totalStudentFormFields = 6;
+    const addStudentCompletionCount = [
+        studentName.trim(),
+        address.trim(),
+        gender,
+        departmentId,
+        bloodgroup,
+        mobilenumber,
+    ].filter(Boolean).length;
+    const editStudentCompletionCount = [
+        editStudent.student_Name.trim(),
+        editStudent.address.trim(),
+        editStudent.gender,
+        editStudent.dept_Id,
+        editStudent.blood_Group,
+        editStudent.mobile_Number,
+    ].filter(Boolean).length;
 
     return (
         <div className="admin-page">
@@ -682,14 +709,14 @@ export default function AdminDashboard() {
                                                 <tr>
 
 
-                                                    <th style={{ width: "0px" }}>Student ID</th>
-                                                    <th>Student Name</th>
-                                                    <th>Gender</th>
-                                                    <th>Address</th>
-                                                    <th style={{ width: "0px" }}>Department</th>
-                                                    <th>Blood Group</th>
-                                                    <th>Mobile Number</th>
-                                                    <th style={{ width: "0px" }}>Actions</th>
+                                                    <th style={{ width: "11%" }}>Student ID</th>
+                                                    <th style={{ width: "16%" }}>Student Name</th>
+                                                    <th style={{ width: "9%" }}>Gender</th>
+                                                    <th style={{ width: "19%" }}>Address</th>
+                                                    <th style={{ width: "12%" }}>Department</th>
+                                                    <th style={{ width: "10%" }}>Blood Group</th>
+                                                    <th style={{ width: "13%" }}>Mobile Number</th>
+                                                    <th style={{ width: "10%" }}>Actions</th>
                                                 </tr>
                                             </thead>
 
